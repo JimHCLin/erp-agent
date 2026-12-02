@@ -1,0 +1,5 @@
+.env
+erp.db
+sop_db/
+audit.log
+__pycache__/
