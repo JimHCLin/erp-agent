@@ -40,6 +40,7 @@ flowchart TB
     APP -->|"第一道把關<br/>工具白名單"| API
     API -->|"第二道把關<br/>金鑰／遮罩／稽核"| DB
     APP -->|"向量檢索"| SOPDB
+```
 
 詳細說明見 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
