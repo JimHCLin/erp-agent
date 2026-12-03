@@ -1,13 +1,14 @@
 #這個程式是給使用者手動輸入問題用的
 from dotenv import load_dotenv
-import anthropic
 import httpx
 import json
 import chromadb
 from chromadb.utils import embedding_functions
+from llm import get_llm
+
 #######
 load_dotenv()
-client = anthropic.Anthropic()
+llm = get_llm()
 
 # 打開已經建好的 SOP 向量資料庫（用 get，不重建）
 emb = embedding_functions.SentenceTransformerEmbeddingFunction(
@@ -21,7 +22,6 @@ def search_sop(query, n=3):
         results.append({"source": meta["source"], "section": meta["section"], "text": doc})
     return {"query": query, "results": results}
 
-MODEL = "claude-haiku-5-5"
 API = "http://127.0.0.1:8000"
 API_KEY = "pc-key-123"        # 以「生管」身分查詢
 MAX_TURNS = 8                 # 最多跑幾輪，避免無限迴圈
@@ -38,7 +38,7 @@ SYSTEM = """你是工廠的生管助理，負責回答工單、物料、庫存�
    先查 ERP 確認問題原因（例如缺料、供應商延遲），再用原因當關鍵字查 SOP，例如「缺料 處理順序」。
    第一次查不到相關規定時，換關鍵字再查一次；查過兩次仍沒有，才能說 SOP 沒有規定。
    建議必須標出 SOP 編號；SOP 沒寫的做法不要自行建議。
-8.一律使用繁體中文回答。
+8. 一律使用繁體中文回答。
 今天日期是 2026-11-23。"""
 
 # ---------- 工具說明書：6 個工具 ----------
@@ -91,11 +91,23 @@ TOOLS = [
 },
 ]
 
+
 # ---------- 呼叫 API ----------
 def call_api(path, params=None):
-    r = httpx.get(API + path, params=params, headers={"x-api-key": API_KEY})
+    try:
+        r = httpx.get(API + path, params=params,
+                      headers={"x-api-key": API_KEY}, timeout=10)
+    except httpx.ConnectError:
+         return {"error": "ERP 系統暫時無法連線，請聯絡系統負責人"}
+    except httpx.TimeoutException:
+        return {"error": "ERP API 回應逾時"}
+
     if r.status_code != 200:
-        return {"error": r.json().get("detail", f"HTTP {r.status_code}")}
+        try:
+            detail = r.json().get("detail", f"HTTP {r.status_code}")
+        except ValueError:
+            detail = f"HTTP {r.status_code}"
+        return {"error": detail}
     return r.json()
 
 # ---------- 第一道把關：工具白名單 ----------
@@ -116,42 +128,27 @@ def run_tool(name, args):
 
 
 # ---------- Agent 迴圈 ----------
-#def ask(question):
-#def ask(question, trace=None):
-#def ask(question, trace=None, verbose=True):
+
 def ask(question, trace=None, verbose=True, steps=None):
     messages = [{"role": "user", "content": question}]
-
     for turn in range(1, MAX_TURNS + 1):
-        resp = client.messages.create(
-            model=MODEL, max_tokens=5000, system=SYSTEM, tools=TOOLS, messages=messages)
-        messages.append({"role": "assistant", "content": resp.content})
+        r = llm.chat(SYSTEM, messages, TOOLS, max_tokens=5000)
+        messages.append({"role": "assistant", "text": r["text"],
+                         "tool_calls": r["tool_calls"]})
+        if r["stop"] != "tool":
+            return r["text"]
 
-        # 不再要求工具 → 這就是最終回答
-        if resp.stop_reason != "tool_use":
-            return "".join(b.text for b in resp.content if b.type == "text")
-
-        # 執行這一輪所有的工具請求
-        results = []
-        for b in resp.content:
-            if b.type == "tool_use":
-                result = run_tool(b.name, b.input)
-                if trace is not None:
-                    trace.append(b.name)
-                if verbose:
-                    print(f"  [第 {turn} 輪] {b.name}({b.input}) → {json.dumps(result, ensure_ascii=False)}")
-                if steps is not None:
-                    steps.append({"tool": b.name, "input": b.input, "result": result})                    
-                #print(f"  [第 {turn} 輪] {b.name}({b.input}) → {json.dumps(result, ensure_ascii=False)}")
-                results.append({
-                    "type": "tool_result",
-                    "tool_use_id": b.id,
-                    "content": json.dumps(result, ensure_ascii=False),
-                    "is_error": "error" in result,
-                })
-        messages.append({"role": "user", "content": results})
-
-    return "超過最多查詢輪數，請把問題問得更具體。"
+        for c in r["tool_calls"]:
+            if trace is not None:
+                trace.append(c["name"])
+            if verbose:
+                print(f"第 {turn} 輪 → {c['name']} {c['input']}")
+            result = run_tool(c["name"], c["input"])
+            if steps is not None:
+                steps.append({"tool": c["name"], "input": c["input"], "result": result})
+            messages.append({"role": "tool", "tool_call_id": c["id"],
+                             "content": json.dumps(result, ensure_ascii=False)})
+    return "查詢步驟過多，請把問題拆小一點再問。"
 
 
 # ---------- 主程式 ----------

@@ -52,6 +52,7 @@ flowchart TB
 - **權限在程式裡擋，不靠 prompt**：生管角色查採購單時，單價在 API 層就被刪除，Claude 根本看不到
 - **建議有依據**：處理建議必須先查 SOP（RAG），並標註出處；SOP 沒寫的做法不會建議
 - **不綁定 ERP 結構**：資料表欄位名稱藏在 API 裡，換成正式 ERP 只需改 API 內部查詢
+- **不綁定 LLM 廠商**：LLM 呼叫包在 llm.py，換成 OpenAI 等廠商只要改 .env
 
 ## 評估結果
 `eval.py` 有 20 題測試，每題重複 3 次：
@@ -70,7 +71,7 @@ flowchart TB
 ## 技術
 | 項目 | 使用 |
 | --- | --- |
-| LLM | Claude API（Haiku），自寫 tool use 迴圈 |
+| LLM | Claude API（Haiku），自寫 tool use 迴圈；可切換 OpenAI |
 | 後端 API | FastAPI、uvicorn |
 | 資料庫 | SQLite（模擬 ERP） |
 | RAG | Chroma、BAAI/bge-small-zh-v1.5 |
@@ -81,11 +82,13 @@ flowchart TB
 erp-agent/
 ├── app.py              # Streamlit 介面
 ├── agent.py            # Agent 迴圈、工具、規則
+├── llm.py              # LLM 抽象層（Anthropic／OpenAI）
 ├── api.py              # ERP 唯讀 API
 ├── create_erp.py       # 建立模擬 ERP 資料庫
 ├── build_sop_db.py     # 建立 SOP 向量資料庫
 ├── eval.py             # 20 題自動評估
 ├── sop/                # SOP 原始文件
+├── docs/DESIGN.md      # 設計細節（功能、部署、介面、錯誤碼）
 ├── RUNBOOK.md          # 使用者操作說明
 └── ARCHITECTURE.md     # 架構與護欄說明
 ```
@@ -107,7 +110,7 @@ python eval.py                # 執行評估
 - 每個問題獨立查詢，不記得上一題
 - 測試只檢查關鍵字，下一步加入 LLM-as-judge 檢查建議順序
 - 「每日用量」與「工單需求」兩種消耗模型尚未整合，需與倉管確認定義
-- 下一步：LLM 呼叫抽象化，可切換 Azure OpenAI 等廠商
+
 
 ## 作者
 Jim HC　｜　機械背景，曾任技術專案經理，熟悉製造現場與嵌入式系統
