@@ -25,16 +25,21 @@ Agent 依序查詢工單 → BOM → 庫存 → 採購單 → 交期更早的工
 ![demo](images/demo.png)
 
 ## 架構
-
 ```mermaid
 flowchart TB
-    U["生管（瀏覽器）"] --> APP["Streamlit 介面"]
-    APP --> AG["Agent 迴圈"]
-    AG <--> LLM["Claude API"]
-    AG -->|"工具白名單"| API["ERP 唯讀 API（FastAPI）"]
-    AG --> RAG["SOP 檢索（Chroma + bge）"]
-    API -->|"金鑰、遮罩、稽核"| DB[("ERP 資料庫")]
-    RAG --> SOP[("SOP 向量資料庫")]
+    U["生管（瀏覽器）"] -->|"HTTP"| APP
+
+    subgraph SYS["生管助理系統"]
+        APP["Streamlit 應用程式<br/>介面 + Agent + SOP 檢索<br/>app.py、agent.py"]
+        API["ERP 唯讀 API<br/>FastAPI，api.py"]
+        DB[("erp.db<br/>SQLite")]
+        SOPDB[("sop_db<br/>Chroma")]
+    end
+
+    APP <-->|"HTTPS"| LLM["Claude API<br/>外部服務"]
+    APP -->|"第一道把關：工具白名單<br/>HTTP + API key"| API
+    API -->|"第二道把關：金鑰／遮罩／稽核<br/>SQL 唯讀"| DB
+    APP -->|"向量檢索"| SOPDB
 ```
 
 詳細說明見 [ARCHITECTURE.md](ARCHITECTURE.md)。
