@@ -33,13 +33,16 @@ flowchart TB
     subgraph SYS["生管助理系統"]
         APP["Streamlit 程式<br/>介面＋Agent<br/>＋SOP 檢索"]
         API["ERP 唯讀 API<br/>FastAPI"]
-        DB[("erp.db<br/>SQLite")]
         SOPDB[("sop_db<br/>Chroma")]
     end
+
+    DB[("ERP 資料庫<br/>PoC 以 SQLite 模擬")]
+    DOC["公司 SOP 文件"]
 
     APP -->|"第一道把關<br/>工具白名單"| API
     API -->|"第二道把關<br/>金鑰／遮罩／稽核"| DB
     APP -->|"向量檢索"| SOPDB
+    DOC -.->|"build_sop_db.py<br/>事先建庫"| SOPDB
 ```
 
 詳細說明見 [ARCHITECTURE.md](ARCHITECTURE.md)。
