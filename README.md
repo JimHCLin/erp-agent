@@ -86,8 +86,10 @@ erp-agent/
 ├── api.py              # ERP 唯讀 API
 ├── create_erp.py       # 建立模擬 ERP 資料庫
 ├── build_sop_db.py     # 建立 SOP 向量資料庫
+├── query.py            # 手動輸入 SQL 查 erp.db
 ├── eval.py             # 20 題自動評估
 ├── sop/                # SOP 原始文件
+├── practice/           # 學習過程的練習程式
 ├── docs/DESIGN.md      # 設計細節（功能、部署、介面、錯誤碼）
 ├── RUNBOOK.md          # 使用者操作說明
 └── ARCHITECTURE.md     # 架構與護欄說明
