@@ -22,7 +22,7 @@ Agent 依序查詢工單 → BOM → 庫存 → 採購單 → 交期更早的工
 - M6 缺 800 支，PO-551 預計 11/25 到貨，比交期 11/24 晚一天 [PO-551]
 - 依 SOP-01 處理順序：先確認替代料 M6-B → 現有庫存可先做 300 組 → 業務確認分批出貨 → 以上都不行才催料 [SOP-01 §2]
 
-（在這裡放 Streamlit 介面截圖）
+![demo](images/demo.png)
 
 ## 架構
 
@@ -85,7 +85,7 @@ erp-agent/
 ## 如何執行
 ```bash
 pip install -r requirements.txt
-cp .env.example .env          # 填入 ANTHROPIC_API_KEY
+cp .env.example .env          # 填入 ANTHROPIC_API_KEY（Windows 用 copy）
 python create_erp.py          # 建立 ERP 資料庫
 python build_sop_db.py        # 建立 SOP 向量資料庫
 
@@ -95,6 +95,7 @@ python eval.py                # 執行評估
 ```
 
 ## 限制與下一步
+- 假資料以 2026-11-23 為基準，SYSTEM 中的日期固定為這天，結果才能重現
 - 每個問題獨立查詢，不記得上一題
 - 測試只檢查關鍵字，下一步加入 LLM-as-judge 檢查建議順序
 - 「每日用量」與「工單需求」兩種消耗模型尚未整合，需與倉管確認定義
